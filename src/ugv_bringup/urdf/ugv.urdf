@@ -1,0 +1,226 @@
+<?xml version="1.0"?>
+<robot name="premium_ugv">
+
+  <!-- ===================================================== -->
+  <!-- MATERIALS -->
+  <!-- ===================================================== -->
+  <material name="stealth_black">
+    <color rgba="0.1 0.1 0.12 1"/>
+  </material>
+
+  <material name="titanium_gray">
+    <color rgba="0.4 0.41 0.43 1"/>
+  </material>
+
+  <material name="cyan_glow">
+    <color rgba="0.0 1.0 0.8 1"/>
+  </material>
+
+  <material name="rubber_black">
+    <color rgba="0.05 0.05 0.05 1"/>
+  </material>
+
+  <!-- ===================================================== -->
+  <!-- BASE FOOTPRINT (root, no inertia: silences the KDL root-inertia warning) -->
+  <!-- ===================================================== -->
+  <link name="base_footprint"/>
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================================================== -->
+  <!-- BASE LINK (Chassis) -->
+  <!-- ===================================================== -->
+  <link name="base_link">
+    <!-- Main Body -->
+    <visual>
+      <origin xyz="0 0 0.06" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.45 0.32 0.12"/>
+      </geometry>
+      <material name="titanium_gray"/>
+    </visual>
+    <!-- Top Plate -->
+    <visual>
+      <origin xyz="0 0 0.125" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.42 0.30 0.01"/>
+      </geometry>
+      <material name="stealth_black"/>
+    </visual>
+    <!-- Aesthetic Glow Strip (Front) -->
+    <visual>
+      <origin xyz="0.226 0 0.06" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.005 0.28 0.02"/>
+      </geometry>
+      <material name="cyan_glow"/>
+    </visual>
+    
+    <collision>
+      <origin xyz="0 0 0.06" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.45 0.32 0.13"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0.06" rpy="0 0 0"/>
+      <mass value="10.0"/>
+      <inertia ixx="0.1" ixy="0" ixz="0" iyy="0.15" iyz="0" izz="0.2"/>
+    </inertial>
+  </link>
+
+  <!-- ===================================================== -->
+  <!-- WHEELS -->
+  <!-- ===================================================== -->
+  <link name="fl_wheel">
+    <visual><origin xyz="0 0 0" rpy="1.5708 0 0"/><geometry><cylinder radius="0.08" length="0.05"/></geometry><material name="rubber_black"/></visual>
+  </link>
+  <joint name="fl_wheel_joint" type="fixed">
+    <parent link="base_link"/><child link="fl_wheel"/><origin xyz="0.15 0.18 0.04" rpy="0 0 0"/>
+  </joint>
+
+  <link name="fr_wheel">
+    <visual><origin xyz="0 0 0" rpy="1.5708 0 0"/><geometry><cylinder radius="0.08" length="0.05"/></geometry><material name="rubber_black"/></visual>
+  </link>
+  <joint name="fr_wheel_joint" type="fixed">
+    <parent link="base_link"/><child link="fr_wheel"/><origin xyz="0.15 -0.18 0.04" rpy="0 0 0"/>
+  </joint>
+
+  <link name="rl_wheel">
+    <visual><origin xyz="0 0 0" rpy="1.5708 0 0"/><geometry><cylinder radius="0.08" length="0.05"/></geometry><material name="rubber_black"/></visual>
+  </link>
+  <joint name="rl_wheel_joint" type="fixed">
+    <parent link="base_link"/><child link="rl_wheel"/><origin xyz="-0.15 0.18 0.04" rpy="0 0 0"/>
+  </joint>
+
+  <link name="rr_wheel">
+    <visual><origin xyz="0 0 0" rpy="1.5708 0 0"/><geometry><cylinder radius="0.08" length="0.05"/></geometry><material name="rubber_black"/></visual>
+  </link>
+  <joint name="rr_wheel_joint" type="fixed">
+    <parent link="base_link"/><child link="rr_wheel"/><origin xyz="-0.15 -0.18 0.04" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================================================== -->
+  <!-- LIDAR MAST & SENSOR -->
+  <!-- ===================================================== -->
+  <link name="lidar_mast">
+    <visual>
+      <origin xyz="0 0 0.05" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.04 0.04 0.10"/>
+      </geometry>
+      <material name="stealth_black"/>
+    </visual>
+  </link>
+  <joint name="mast_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_mast"/>
+    <origin xyz="0.10 0 0.12" rpy="0 0 0"/>
+  </joint>
+
+  <!-- NOTE: verify the RPLidar's 0-degree direction points forward. Put an object in
+       front of the robot and check /scan in RViz; if it appears behind, set
+       rpy="0 0 3.14159" on laser_joint below. The safety filter reads this TF. -->
+  <link name="laser">
+    <visual>
+      <origin xyz="0 0 0.02" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.04" length="0.04"/>
+      </geometry>
+      <material name="stealth_black"/>
+    </visual>
+    <!-- Visual Spinner Strip -->
+    <visual>
+      <origin xyz="0 0 0.02" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.041" length="0.01"/>
+      </geometry>
+      <material name="cyan_glow"/>
+    </visual>
+  </link>
+  <joint name="laser_joint" type="fixed">
+    <parent link="lidar_mast"/>
+    <child link="laser"/>
+    <origin xyz="0 0 0.10" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================================================== -->
+  <!-- IMU (MPU6050) — mounted center of chassis -->
+  <!-- ===================================================== -->
+  <link name="imu_link">
+    <visual>
+      <geometry>
+        <box size="0.02 0.015 0.005"/>
+      </geometry>
+      <material name="cyan_glow"/>
+    </visual>
+  </link>
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0.0 0.0 0.13" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===================================================== -->
+  <!-- CAMERA MOUNT & SENSOR -->
+  <!-- ===================================================== -->
+  <link name="camera_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.02 0.10 0.03"/>
+      </geometry>
+      <material name="stealth_black"/>
+    </visual>
+    <!-- Lenses -->
+    <visual>
+      <origin xyz="0.01 0.03 0" rpy="0 1.5708 0"/>
+      <geometry><cylinder radius="0.008" length="0.005"/></geometry>
+      <material name="cyan_glow"/>
+    </visual>
+    <visual>
+      <origin xyz="0.01 -0.03 0" rpy="0 1.5708 0"/>
+      <geometry><cylinder radius="0.008" length="0.005"/></geometry>
+      <material name="cyan_glow"/>
+    </visual>
+  </link>
+  <joint name="camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="0.21 0 0.13" rpy="0 0 0"/>
+  </joint>
+
+  <link name="camera_depth_frame"/>
+  <joint name="camera_depth_joint" type="fixed">
+    <parent link="camera_link"/><child link="camera_depth_frame"/><origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="camera_depth_optical_frame"/>
+  <joint name="camera_depth_optical_joint" type="fixed">
+    <parent link="camera_depth_frame"/><child link="camera_depth_optical_frame"/><origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/>
+  </joint>
+
+  <link name="camera_color_frame"/>
+  <joint name="camera_color_joint" type="fixed">
+    <parent link="camera_link"/><child link="camera_color_frame"/><origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <link name="camera_color_optical_frame"/>
+  <joint name="camera_color_optical_joint" type="fixed">
+    <parent link="camera_color_frame"/><child link="camera_color_optical_frame"/><origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/>
+  </joint>
+
+  <!-- ===================================================== -->
+  <!-- GPS ANTENNA (L76X) — PLACEHOLDER OFFSET: measure and update xyz -->
+  <!-- ===================================================== -->
+  <link name="gps_link"/>
+  <joint name="gps_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="gps_link"/>
+    <origin xyz="0.0 0.0 0.15" rpy="0 0 0"/>
+  </joint>
+
+</robot>

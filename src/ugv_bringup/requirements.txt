@@ -1,0 +1,6 @@
+# pip-only Python dependencies (install on the Pi with: pip3 install -r requirements.txt --break-system-packages)
+pymavlink
+pynmea2
+mpu6050-raspberrypi
+pyrealsense2
+ultralytics

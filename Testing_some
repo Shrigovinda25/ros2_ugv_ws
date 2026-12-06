@@ -1,0 +1,39 @@
+#!/bin/bash
+# -------------------------------------------------------------
+# UGV Sensor Fusion & RViz2 Visualizer Testing Entry Point
+# -------------------------------------------------------------
+
+# Exit on any error
+set -e
+
+# Resolve workspace directory
+WORKSPACE_DIR="${WORKSPACE_DIR:-$HOME/ros2_ugv_ws}"
+
+echo "============================================================="
+echo "🤖 Starting UGV Sensor Fusion & RViz2 Visualization Test..."
+echo "============================================================="
+
+# Source standard ROS 2 setup
+if [ -f "/opt/ros/jazzy/setup.bash" ]; then
+    echo "Sourcing ROS 2 Jazzy environment..."
+    source /opt/ros/jazzy/setup.bash
+else
+    echo "Error: ROS 2 Jazzy installation not found at /opt/ros/jazzy!" >&2
+    exit 1
+fi
+
+# Source workspace install space
+if [ -f "$WORKSPACE_DIR/install/setup.bash" ]; then
+    echo "Sourcing UGV Workspace environment..."
+    source $WORKSPACE_DIR/install/setup.bash
+else
+    echo "Warning: Workspace install space not found. Please compile the workspace first."
+fi
+
+# Use the current display if there is one; only fall back to the Pi's local screen.
+export DISPLAY="${DISPLAY:-:0}"
+echo "Display: DISPLAY=$DISPLAY ${WAYLAND_DISPLAY:+WAYLAND_DISPLAY=$WAYLAND_DISPLAY}"
+
+# Launch hardware + RViz2 (pass extra args through, e.g. use_ekf:=true use_imu:=true)
+echo "Launching Testing_some.launch.py..."
+ros2 launch ugv_bringup Testing_some.launch.py "$@"

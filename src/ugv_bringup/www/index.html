@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Field Ops | Collaborative SAR</title>
+    <!-- Google Fonts & Leaflet Map CSS -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Leaflet: local copy first (run www/vendor/get_leaflet.sh once while online), CDN as fallback -->
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css"/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="vendor/leaflet/leaflet.js"></script>
+    <script>
+        if (typeof L === 'undefined') {
+            document.write('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""><\/script>');
+        }
+    </script>
+    <style>
+        :root {
+            --bg-dark: #f2f5f0;
+            --bg-panel: rgba(255, 255, 255, 0.93);
+            --border-glow: rgba(35, 91, 72, 0.16);
+            --border-glow-hover: rgba(35, 91, 72, 0.38);
+            --accent-gold: #23634e;
+            --accent-cyan: #087f8c;
+            --accent-blue: #176b82;
+            --accent-purple: #586c83;
+            --accent-green: #27805b;
+            --accent-red: #ef4444;
+            --accent-yellow: #d97706;
+            --accent-orange: #ea580c;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --text-cyber: #23634e;
+            --shadow-glow: 0 8px 28px rgba(25, 59, 48, 0.08);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            overflow-x: hidden;
+            background-image:
+                linear-gradient(rgba(35, 99, 78, 0.045) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(35, 99, 78, 0.045) 1px, transparent 1px),
+                radial-gradient(circle at 12% 0%, rgba(8, 127, 140, 0.08) 0, transparent 32%),
+                radial-gradient(circle at 95% 85%, rgba(217, 119, 6, 0.055) 0, transparent 34%);
+            background-size: 34px 34px, 34px 34px, 100% 100%, 100% 100%;
+            min-height: 100vh;
+        }
+
+        /* Glassmorphism Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 2rem;
+            background: rgba(250, 252, 248, 0.92);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid rgba(184, 144, 71, 0.15);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 15px rgba(0, 0, 0, 0.04);
+        }
+
+        .logo-section h1 {
+            font-size: 1.5rem;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            background: linear-gradient(to right, var(--accent-gold), #856404);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-section h1 span {
+            font-size: 0.65rem;
+            font-weight: 600;
+            padding: 2px 8px;
+            background: rgba(184, 144, 71, 0.06);
+            border: 1px solid rgba(184, 144, 71, 0.3);
+            border-radius: 4px;
+            color: var(--accent-gold);
+            letter-spacing: 0.5px;
+            box-shadow: 0 0 5px rgba(184, 144, 71, 0.15);
+            vertical-align: middle;
+        }
+
+        .sys-status {
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+        }
+
+        .status-pill {
+            background: rgba(255, 255, 255, 0.6);
+            border: 1px solid rgba(184, 144, 71, 0.15);
+            padding: 0.4rem 0.9rem;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-muted);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+        }
+
+        .status-pill strong {
+            color: var(--text-main);
+        }
+
+        .indicator {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 0 8px currentColor;
+        }
+
+        .active-glow {
+            color: var(--accent-green);
+            background-color: var(--accent-green);
+            animation: pulse 1.5s infinite alternate;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 2px var(--accent-green); }
+            100% { box-shadow: 0 0 10px var(--accent-green); }
+        }
+
+        @keyframes pulse-cyan {
+            0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.7); }
+            70% { transform: scale(1.15); box-shadow: 0 0 0 8px rgba(37, 99, 235, 0); }
+            100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+        }
+
+        @keyframes pulse-red {
+            0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { transform: scale(1.15); box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+            100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        .pulse-marker-cyan {
+            width: 14px;
+            height: 14px;
+            background-color: var(--accent-blue) !important;
+            border: 2px solid white;
+            border-radius: 50%;
+            animation: pulse-cyan 1.8s infinite;
+        }
+
+        .pulse-marker-red {
+            width: 14px;
+            height: 14px;
+            background-color: var(--accent-red) !important;
+            border: 2px solid white;
+            border-radius: 50%;
+            animation: pulse-red 1.8s infinite;
+        }
+
+        /* Dashboard Grid Layout */
+        .dashboard-container {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 1.25rem;
+            padding: 1.5rem;
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: var(--bg-panel);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(184, 144, 71, 0.15);
+            border-radius: 12px;
+            padding: 1.25rem;
+            box-shadow: 0 10px 30px 0 rgba(184, 144, 71, 0.06), 0 1px 3px 0 rgba(0, 0, 0, 0.02);
+            position: relative;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            overflow: hidden;
+        }
+
+        /* Scientific-looking HUD Corner brackets for cards */
+        .card::before, .card::after {
+            content: '';
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border-color: var(--accent-gold);
+            border-style: solid;
+            opacity: 0.35;
+            transition: all 0.3s ease;
+            pointer-events: none;
+        }
+        
+        .card::before {
+            top: 0;
+            left: 0;
+            border-width: 2px 0 0 2px;
+            border-top-left-radius: 12px;
+        }
+        
+        .card::after {
+            bottom: 0;
+            right: 0;
+            border-width: 0 2px 2px 0;
+            border-bottom-right-radius: 12px;
+        }
+
+        .card:hover {
+            border-color: var(--border-glow-hover);
+            box-shadow: 0 15px 35px 0 rgba(184, 144, 71, 0.12), 0 2px 5px 0 rgba(0, 0, 0, 0.03);
+            transform: translateY(-2px);
+        }
+
+        .card:hover::before, .card:hover::after {
+            opacity: 0.9;
+            width: 18px;
+            height: 18px;
+            filter: drop-shadow(0 0 3px var(--accent-gold));
+        }
+
+        .card-header {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--accent-gold);
+            margin-bottom: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(184, 144, 71, 0.1);
+            padding-bottom: 0.5rem;
+        }
+
+        /* Component Placement sizing */
+        .cam-feed-card { grid-column: span 6; }
+        .depth-feed-card { grid-column: span 6; }
+        .radar-card { grid-column: span 4; }
+        .telemetry-card { grid-column: span 4; }
+        .map-card { grid-column: span 4; }
+
+        /* Media Stream Canvas/Image */
+        .video-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: #eae6db;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid rgba(184, 144, 71, 0.12);
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.05);
+        }
+
+        .video-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Scanline Overlay Effect on Video Feeds */
+        .video-container::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border: 1px solid rgba(184, 144, 71, 0.05);
+            pointer-events: none;
+            box-sizing: border-box;
+            background: linear-gradient(rgba(0, 0, 0, 0.02) 50%, rgba(255, 255, 255, 0.03) 50%);
+            background-size: 100% 4px;
+            opacity: 0.5;
+        }
+
+        .cam-overlay {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            padding: 4px 10px;
+            background: rgba(253, 252, 249, 0.9);
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: var(--accent-gold);
+            border: 1px solid rgba(184, 144, 71, 0.25);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+            z-index: 5;
+        }
+
+        /* Radar Visualizer */
+        .radar-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 300px;
+        }
+
+        canvas#radarCanvas {
+            max-width: 100%;
+            max-height: 100%;
+            filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.05));
+        }
+
+        /* Live Map */
+        #map {
+            width: 100%;
+            height: 300px;
+            border-radius: 8px;
+            border: 1px solid rgba(184, 144, 71, 0.12);
+        }
+
+        /* Leaflet custom light theme styling */
+        .leaflet-container {
+            background-color: var(--bg-dark) !important;
+        }
+        .leaflet-bar {
+            border: 1px solid rgba(184, 144, 71, 0.2) !important;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.06) !important;
+        }
+        .leaflet-bar a {
+            background-color: var(--bg-panel) !important;
+            color: var(--text-main) !important;
+            border-bottom: 1px solid rgba(184, 144, 71, 0.1) !important;
+            transition: all 0.2s ease;
+        }
+        .leaflet-bar a:hover {
+            background-color: rgba(184, 144, 71, 0.08) !important;
+            color: var(--accent-gold) !important;
+        }
+        .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+            background: var(--bg-panel) !important;
+            color: var(--text-main) !important;
+            border: 1px solid rgba(184, 144, 71, 0.15) !important;
+            backdrop-filter: blur(10px) !important;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05) !important;
+        }
+
+        /* Telemetry Elements */
+        .state-container {
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            height: 100%;
+            gap: 1rem;
+        }
+
+        .state-badge {
+            font-size: 1.8rem;
+            font-weight: 800;
+            padding: 0.4rem 1.8rem;
+            border-radius: 8px;
+            text-align: center;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+            border: 1px solid transparent;
+            width: 100%;
+        }
+
+        .state-badge.CRUISE { 
+            color: var(--accent-green); 
+            background: rgba(16, 185, 129, 0.08);
+            border-color: rgba(16, 185, 129, 0.3);
+            box-shadow: 0 2px 10px rgba(16, 185, 129, 0.1); 
+        }
+        .state-badge.TURN_LEFT, .state-badge.TURN_RIGHT { 
+            color: var(--accent-blue); 
+            background: rgba(37, 99, 235, 0.08);
+            border-color: rgba(37, 99, 235, 0.3);
+            box-shadow: 0 2px 10px rgba(37, 99, 235, 0.1); 
+        }
+        .state-badge.REVERSE { 
+            color: var(--accent-yellow); 
+            background: rgba(217, 119, 6, 0.08);
+            border-color: rgba(217, 119, 6, 0.3);
+            box-shadow: 0 2px 10px rgba(217, 119, 6, 0.1); 
+        }
+        .state-badge.HALT { 
+            color: var(--accent-red); 
+            background: rgba(239, 68, 68, 0.08);
+            border-color: rgba(239, 68, 68, 0.3);
+            box-shadow: 0 2px 10px rgba(239, 68, 68, 0.1); 
+        }
+        .state-badge.AVOIDING_OBSTACLE { 
+            color: var(--accent-orange); 
+            background: rgba(234, 88, 12, 0.08);
+            border-color: rgba(234, 88, 12, 0.3);
+            box-shadow: 0 2px 10px rgba(234, 88, 12, 0.1); 
+        }
+        .state-badge.WAYPOINT_NAV { 
+            color: var(--accent-purple); 
+            background: rgba(124, 58, 237, 0.08);
+            border-color: rgba(124, 58, 237, 0.3);
+            box-shadow: 0 2px 10px rgba(124, 58, 237, 0.1); 
+        }
+
+        .mode-row { display:flex; gap:6px; margin-top:6px; }
+        .mode-btn {
+            flex:1; padding:6px 8px; border-radius:6px; cursor:pointer; font-weight:700; font-size:0.75rem;
+            border:1px solid var(--border-glow); background:transparent; color:var(--text-muted);
+        }
+        .mode-btn.active { background:rgba(8,127,140,0.12); color:var(--accent-cyan); border-color:var(--accent-cyan); }
+        .dummy-panel { margin-top:8px; font-size:0.75rem; display:none; }
+        .dummy-panel.show { display:block; }
+        .dummy-panel label { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:4px 0; }
+        .dummy-panel input[type=range] { flex:1; }
+        .dummy-panel select, .dummy-panel button { font-size:0.75rem; padding:3px 8px; }
+        .stop-btn {
+            width:100%; margin-top:8px; padding:10px; font-weight:800; font-size:1rem; letter-spacing:1px;
+            background:#dc2626; color:#fff; border:none; border-radius:8px; cursor:pointer;
+        }
+        .key-pad { display:grid; grid-template-columns:repeat(3, 44px); gap:4px; justify-content:center; margin-top:6px; }
+        .key { display:flex; align-items:center; justify-content:center; height:36px; border-radius:6px;
+               border:1px solid var(--border-glow); font-size:1.1rem; color:var(--text-muted); user-select:none; }
+        .key.on { background:var(--accent-cyan); color:#fff; border-color:var(--accent-cyan); }
+        .safety-line { font-size:0.72rem; color:var(--text-muted); margin-top:4px; font-family:'JetBrains Mono', monospace; }
+
+        /* SVG Circular Gauges */
+        .gauge-row {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            margin-bottom: 0.25rem;
+        }
+
+        .gauge-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+
+        .gauge-svg {
+            transform: rotate(-90deg);
+            width: 90px;
+            height: 90px;
+        }
+
+        .gauge-track {
+            fill: none;
+            stroke: rgba(0, 0, 0, 0.04);
+            stroke-width: 6;
+        }
+
+        .gauge-value-fill {
+            fill: none;
+            stroke-width: 6;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 0.35s ease;
+        }
+
+        .gauge-value-fill.linear {
+            stroke: var(--accent-green);
+        }
+
+        .gauge-value-fill.angular {
+            stroke: var(--accent-blue);
+        }
+
+        .gauge-info {
+            position: absolute;
+            top: 45px;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .gauge-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .gauge-unit {
+            font-size: 0.5rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .gauge-label {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-top: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .telemetry-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0.75rem;
+            width: 100%;
+        }
+
+        .tel-item {
+            background: rgba(0, 0, 0, 0.01);
+            border: 1px solid rgba(0, 0, 0, 0.03);
+            border-radius: 8px;
+            padding: 0.6rem 0.8rem;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .tel-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .tel-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        /* High-tech Diagnostics Console - light style */
+        .console-log {
+            background: #faf8f2;
+            border: 1px solid rgba(184, 144, 71, 0.18);
+            border-radius: 8px;
+            padding: 0.6rem 0.8rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            height: 110px;
+            overflow-y: auto;
+            color: #2d3748;
+            line-height: 1.4;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(184, 144, 71, 0.25) transparent;
+            text-align: left;
+            width: 100%;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .console-log::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .console-log::-webkit-scrollbar-thumb {
+            background: rgba(184, 144, 71, 0.25);
+            border-radius: 2px;
+        }
+
+        .console-line {
+            margin-bottom: 3px;
+            word-break: break-all;
+        }
+
+        .console-time {
+            color: #718096;
+            margin-right: 6px;
+        }
+
+        .console-info {
+            color: var(--accent-blue);
+            font-weight: 600;
+        }
+
+        .console-success {
+            color: #047857;
+            font-weight: 600;
+        }
+
+        .console-warn {
+            color: #b45309;
+            font-weight: 600;
+        }
+
+        .console-err {
+            color: #b91c1c;
+            font-weight: 600;
+        }
+
+        /* Futuristic Switch Toggle */
+        .switch-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            background: rgba(184, 144, 71, 0.03);
+            border: 1px solid rgba(184, 144, 71, 0.08);
+            border-radius: 8px;
+            padding: 0.6rem 0.8rem;
+            margin-top: 0.25rem;
+        }
+
+        .switch-label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-main);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .cyber-switch {
+            position: relative;
+            display: inline-block;
+            width: 52px;
+            height: 26px;
+        }
+
+        .cyber-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .switch-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(0, 0, 0, 0.06);
+            transition: .4s;
+            border-radius: 34px;
+            border: 1px solid rgba(0, 0, 0, 0.08);
+        }
+
+        .switch-slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: #a0aec0;
+            transition: .4s;
+            border-radius: 50%;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        }
+
+        .cyber-switch input:checked + .switch-slider {
+            background-color: rgba(16, 185, 129, 0.12);
+            border-color: var(--accent-green);
+        }
+
+        .cyber-switch input:checked + .switch-slider:before {
+            transform: translateX(26px);
+            background-color: var(--accent-green);
+        }
+
+        /* Control Arm / Cancel Button overrides */
+        .control-btn {
+            width: 100%;
+            padding: 0.6rem 1rem;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-cancel {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            box-shadow: 0 2px 10px rgba(239, 68, 68, 0.15);
+        }
+
+        .btn-cancel:hover {
+            transform: scale(0.98);
+            filter: brightness(1.1);
+            box-shadow: 0 2px 15px rgba(239, 68, 68, 0.25);
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .cam-feed-card, .depth-feed-card { grid-column: span 12; }
+            .radar-card, .telemetry-card, .map-card { grid-column: span 12; }
+        }
+
+        .logo-section h1 .brand-mark {
+            width: 36px;
+            height: 36px;
+            display: grid;
+            place-items: center;
+            border-radius: 11px;
+            padding: 0;
+            border: 0;
+            color: #fff;
+            background: linear-gradient(145deg, #23634e, #087f8c);
+            box-shadow: 0 5px 14px rgba(35, 99, 78, 0.2);
+            font-size: 1.05rem;
+            letter-spacing: 0;
+        }
+
+        .logo-section h1 { gap: 10px; letter-spacing: 0.8px; }
+        .logo-section h1 span { color: #23634e; }
+        .status-pill { border-radius: 999px; }
+        .indicator { flex: 0 0 7px; }
+
+        .mission-strip {
+            grid-column: span 12;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            padding: 1.15rem 1.4rem;
+            color: #f7fbf7;
+            border-radius: 16px;
+            background: linear-gradient(112deg, #173d32, #205a49 60%, #176b72);
+            box-shadow: 0 12px 30px rgba(19, 57, 45, 0.16);
+            position: relative;
+            overflow: hidden;
+        }
+        .mission-strip::after {
+            content: "";
+            position: absolute;
+            width: 230px;
+            height: 230px;
+            right: 8%;
+            top: -160px;
+            border: 1px solid rgba(255,255,255,.16);
+            border-radius: 50%;
+            box-shadow: 0 0 0 24px rgba(255,255,255,.035), 0 0 0 50px rgba(255,255,255,.025);
+            pointer-events: none;
+        }
+        .mission-eyebrow {
+            color: #a9d7c1;
+            font: 700 .67rem 'JetBrains Mono', monospace;
+            letter-spacing: 1.6px;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+        .mission-title { font-size: clamp(1.05rem, 2.1vw, 1.45rem); font-weight: 700; }
+        .mission-subtitle { color: rgba(247,251,247,.72); font-size: .78rem; margin-top: 4px; }
+        .mission-chips { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; z-index: 1; }
+        .mission-chip {
+            border: 1px solid rgba(255,255,255,.2);
+            background: rgba(255,255,255,.08);
+            border-radius: 999px;
+            padding: .45rem .72rem;
+            color: #f7fbf7;
+            font: 600 .67rem 'JetBrains Mono', monospace;
+            white-space: nowrap;
+        }
+
+        .ops-card { grid-column: span 6; }
+        .ops-card .card-header { color: #23634e; }
+        .ops-content { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+        .ops-metric {
+            min-height: 76px;
+            padding: .8rem .9rem;
+            border: 1px solid rgba(35,99,78,.11);
+            border-radius: 11px;
+            background: linear-gradient(145deg, rgba(35,99,78,.045), rgba(8,127,140,.025));
+        }
+        .ops-label { color: var(--text-muted); font-size: .65rem; text-transform: uppercase; letter-spacing: .8px; }
+        .ops-value { color: var(--text-main); font: 700 .9rem 'JetBrains Mono', monospace; margin-top: 8px; }
+        .ops-note {
+            grid-column: span 2;
+            color: #5c6b63;
+            background: #f4f7f3;
+            border-left: 3px solid #d97706;
+            padding: .7rem .8rem;
+            border-radius: 0 9px 9px 0;
+            font-size: .75rem;
+            line-height: 1.5;
+        }
+        .ops-value.pending { color: #a05a08; }
+        .card { border-radius: 15px; box-shadow: 0 8px 28px rgba(25,59,48,.065); }
+        .card-header { color: #23634e; }
+        .map-disclaimer { margin-top: .65rem; color: #69766e; font-size: .7rem; line-height: 1.4; }
+        .video-container, #map { border-radius: 11px; }
+        .console-log { background: #f5f8f4; }
+
+        @media (max-width: 760px) {
+            header { padding: .8rem 1rem; align-items: flex-start; }
+            .sys-status { gap: .35rem; flex-wrap: wrap; justify-content: flex-end; }
+            .status-pill { padding: .32rem .55rem; font-size: .68rem; }
+            .dashboard-container { padding: .85rem; gap: .85rem; }
+            .mission-strip { align-items: flex-start; flex-direction: column; }
+            .mission-chips { justify-content: flex-start; }
+            .ops-card { grid-column: span 12; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-section">
+            <h1><span class="brand-mark">⌖</span> FIELD OPS <span>SAR / UGV–UAV</span></h1>
+        </div>
+        <div class="sys-status">
+            <div class="status-pill">
+                <span class="indicator" id="apiIndicator" style="background:#d97706;color:#d97706"></span>
+                API: <strong id="apiStatus">CONNECTING</strong>
+            </div>
+            <div class="status-pill">
+                GPS: <strong id="gpsStatus">NO LOCK</strong>
+            </div>
+            <div class="status-pill">
+                FPS: <strong id="fpsVal">--</strong>
+            </div>
+        </div>
+    </header>
+
+    <div class="dashboard-container">
+        <section class="mission-strip">
+            <div>
+                <div class="mission-eyebrow">Collaborative search &amp; rescue · field console</div>
+                <div class="mission-title">Ground truth, aerial leads, safer decisions.</div>
+                <div class="mission-subtitle">Live robot telemetry with explicit visibility into which autonomy inputs are available.</div>
+            </div>
+            <div class="mission-chips">
+                <span class="mission-chip">ROS 2 · JAZZY</span>
+                <span class="mission-chip">PIXHAWK → CMD_VEL</span>
+                <span class="mission-chip">SAFETY FILTER · SOFTWARE ONLY</span>
+            </div>
+        </section>
+
+        <!-- RGB Camera Stream -->
+        <div class="card cam-feed-card">
+            <div class="card-header">
+                <span>Color Feed + YOLOv8 Objects</span>
+                <span style="color: var(--accent-cyan)">Live Stream</span>
+            </div>
+            <div class="video-container">
+                <img id="videoFeed" src="/video_feed" alt="RGB Stream" onerror="this.src='https://placehold.co/640x480/0f172a/00f2fe?text=Waiting+for+stream...'">
+                <div class="cam-overlay">REALSENSE D435i</div>
+            </div>
+        </div>
+
+        <!-- Depth Colormap Stream -->
+        <div class="card depth-feed-card">
+            <div class="card-header">
+                <span>Aligned Depth Map</span>
+                <span style="color: var(--accent-blue)">JET Colormap</span>
+            </div>
+            <div class="video-container">
+                <img id="depthFeed" src="/depth_feed" alt="Depth Stream" onerror="this.src='https://placehold.co/640x480/0f172a/4facfe?text=Waiting+for+stream...'">
+                <div class="cam-overlay">DEPTH SCALED</div>
+            </div>
+        </div>
+
+        <!-- LiDAR 360° Radar -->
+        <div class="card radar-card">
+            <div class="card-header">
+                <span>LiDAR radar</span>
+                <span style="color: var(--accent-green)">360° RPLidar</span>
+            </div>
+            <div class="radar-container">
+                <canvas id="radarCanvas" width="300" height="300"></canvas>
+            </div>
+        </div>
+
+        <!-- State and Speed Telemetry -->
+        <div class="card telemetry-card">
+            <div class="card-header">
+                <span>Autonomy State & Drives</span>
+            </div>
+            <div class="state-container">
+                <div id="stateBadge" class="state-badge HALT">HALT</div>
+                
+                <div class="gauge-row">
+                    <!-- Gauge 1: Linear Speed -->
+                    <div class="gauge-container">
+                        <svg class="gauge-svg">
+                            <circle class="gauge-track" cx="45" cy="45" r="38"></circle>
+                            <circle class="gauge-value-fill linear" id="linearGauge" cx="45" cy="45" r="38" stroke-dasharray="238.76" stroke-dashoffset="238.76"></circle>
+                        </svg>
+                        <div class="gauge-info">
+                            <span class="gauge-num" id="linSpeedVal">0.00</span>
+                            <span class="gauge-unit">m/s</span>
+                        </div>
+                        <span class="gauge-label">Linear command</span>
+                    </div>
+
+                    <!-- Gauge 2: Angular Turn -->
+                    <div class="gauge-container">
+                        <svg class="gauge-svg">
+                            <circle class="gauge-track" cx="45" cy="45" r="38"></circle>
+                            <circle class="gauge-value-fill angular" id="angularGauge" cx="45" cy="45" r="38" stroke-dasharray="238.76" stroke-dashoffset="238.76"></circle>
+                        </svg>
+                        <div class="gauge-info">
+                            <span class="gauge-num" id="angSpeedVal">0.00</span>
+                            <span class="gauge-unit">rad/s</span>
+                        </div>
+                        <span class="gauge-label">Angular command</span>
+                    </div>
+                </div>
+
+                <div class="telemetry-grid">
+                    <div class="tel-item">
+                        <div class="tel-label">Active Detections</div>
+                        <div class="tel-value" id="detectionsList" style="font-size: 0.85rem; color: var(--accent-cyan);">None</div>
+                    </div>
+                    <div class="tel-item" style="border-top: 1px dashed rgba(0,0,0,0.08); padding-top: 8px; margin-top: 2px;">
+                        <div class="tel-label">Command source</div>
+                        <div class="mode-row">
+                            <button class="mode-btn" id="modePixhawk" data-mode="pixhawk">PIXHAWK</button>
+                            <button class="mode-btn" id="modeDummy" data-mode="dummy">DUMMY PIXHAWK</button>
+                            <button class="mode-btn" id="modeManual" data-mode="manual">MANUAL</button>
+                        </div>
+                        <div class="dummy-panel" id="manualPanel">
+                            <div>Arrow keys drive at <strong>25 %</strong> speed (hold to move, release to stop). The safety filter still stops for obstacles.</div>
+                            <div class="key-pad">
+                                <span></span><span class="key" id="keyUp">&#8593;</span><span></span>
+                                <span class="key" id="keyLeft">&#8592;</span><span class="key" id="keyDown">&#8595;</span><span class="key" id="keyRight">&#8594;</span>
+                            </div>
+                        </div>
+                        <div class="safety-line" id="pixhawkLine">Pixhawk: waiting for status…</div>
+                        <div class="dummy-panel" id="dummyPanel">
+                            <label>Profile
+                                <select id="dummyProfile">
+                                    <option value="constant">constant</option>
+                                    <option value="pattern">pattern (straight / turns)</option>
+                                    <option value="stop">stop</option>
+                                </select>
+                            </label>
+                            <label>Linear <input type="range" id="dummyLin" min="-0.35" max="0.35" step="0.01" value="0.20"><span id="dummyLinVal">0.20</span> m/s</label>
+                            <label>Angular <input type="range" id="dummyAng" min="-1.5" max="1.5" step="0.05" value="0.00"><span id="dummyAngVal">0.00</span> rad/s</label>
+                            <button id="dummySend" style="width:100%; margin-top:6px; padding:6px; border-radius:6px; border:none; background:var(--accent-cyan); color:#fff; font-weight:700; cursor:pointer;">Send dummy values</button>
+                        </div>
+                    </div>
+                    <div class="tel-item">
+                        <div class="tel-label">Safety filter</div>
+                        <div class="safety-line" id="safetyLine">—</div>
+                    </div>
+                </div>
+
+                <div class="switch-container">
+                    <span class="switch-label">Motion Armed</span>
+                    <label class="cyber-switch">
+                        <input type="checkbox" id="armSwitch">
+                        <span class="switch-slider"></span>
+                    </label>
+                </div>
+
+                <button class="stop-btn" id="stopBtn">STOP (DISARM)</button>
+
+                <div class="console-log" id="consoleLog">
+                    <div class="console-line"><span class="console-time">[SYSTEM CONFIG]</span> <span class="console-info">FIELD OPS CONSOLE READY · AWAITING TELEMETRY</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Leaflet GPS Navigation Map -->
+        <div class="card map-card">
+            <div class="card-header">
+                <span>GPS Position</span>
+                <span style="color: var(--accent-yellow)">GNSS · DISPLAY ONLY</span>
+            </div>
+            <div id="map"></div>
+            <div class="map-disclaimer">Display only. Driving commands come from the Pixhawk (or dummy Pixhawk), not from this map.</div>
+        </div>
+
+        <div class="card ops-card">
+            <div class="card-header"><span>Localization confidence</span><span>POSE STATUS</span></div>
+            <div class="ops-content">
+                <div class="ops-metric"><div class="ops-label">GNSS source</div><div class="ops-value" id="locGpsSource">Awaiting telemetry</div></div>
+                <div class="ops-metric"><div class="ops-label">Global pose / ENU</div><div class="ops-value pending" id="locPoseStatus">Not published</div></div>
+                <div class="ops-metric"><div class="ops-label">Heading observability</div><div class="ops-value pending" id="locHeadingStatus">Unavailable</div></div>
+                <div class="ops-metric"><div class="ops-label">Pose covariance</div><div class="ops-value pending" id="locCovStatus">Unavailable</div></div>
+                <div class="ops-note">The dashboard sees GNSS message status and reception age only. GPS messages are stamped with the time the fix was received, and a fix older than 2 s is shown as NO LOCK. No heading or continuous odometry is inferred here.</div>
+            </div>
+        </div>
+
+        <div class="card ops-card">
+            <div class="card-header"><span>Pixhawk link</span><span>COMMAND INPUT</span></div>
+            <div class="ops-content">
+                <div class="ops-metric"><div class="ops-label">Link</div><div class="ops-value pending" id="pxLink">Unknown</div></div>
+                <div class="ops-metric"><div class="ops-label">Last message</div><div class="ops-value" id="pxLastMsg">—</div></div>
+                <div class="ops-metric"><div class="ops-label">Command age</div><div class="ops-value" id="pxCmdAge">—</div></div>
+                <div class="ops-metric"><div class="ops-label">Pixhawk command (in)</div><div class="ops-value" id="pxCmd">—</div></div>
+                <div class="ops-note">In PIXHAWK mode the UGV follows velocity commands from the Pixhawk (SET_POSITION_TARGET_LOCAL_NED body velocity, MANUAL_CONTROL, or RC sticks). In DUMMY mode it follows the dummy values set here. Either way the safety filter can slow, stop or steer around obstacles, and stops if commands stop arriving.</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State tracking variables for logging console
+        let lastState = null;
+        let lastAvoidanceArmed = null;
+        let lastMode = null;
+        let dummyEdited = false;
+        let currentMode = null;
+
+        function getLogClass(state) {
+            if (state === 'PASS') return 'success';
+            if (state === 'SLOWING' || (state || '').startsWith('AVOID')) return 'warn';
+            if (state === 'DISARMED' || state === 'IDLE') return 'info';
+            return 'err';
+        }
+
+        // Map safety-filter state names onto the existing badge colours.
+        function badgeClass(state) {
+            if (state === 'PASS' || state === 'SLOWING') return 'CRUISE';
+            if (state === 'AVOID_LEFT') return 'TURN_LEFT';
+            if (state === 'AVOID_RIGHT') return 'TURN_RIGHT';
+            if (state === 'AVOID_REVERSE') return 'REVERSE';
+            if (state === 'IDLE') return 'WAYPOINT_NAV';
+            return 'HALT';
+        }
+
+        function addLogLine(message, type = 'info') {
+            const consoleEl = document.getElementById('consoleLog');
+            if (!consoleEl) return;
+            const now = new Date();
+            const timeStr = now.toTimeString().split(' ')[0];
+            
+            const line = document.createElement('div');
+            line.className = 'console-line';
+            
+            let typeClass = 'console-info';
+            if (type === 'success') typeClass = 'console-success';
+            else if (type === 'warn') typeClass = 'console-warn';
+            else if (type === 'err') typeClass = 'console-err';
+            
+            const t = document.createElement('span');
+            t.className = 'console-time';
+            t.textContent = `[${timeStr}]`;
+            const m = document.createElement('span');
+            m.className = typeClass;
+            m.textContent = message;
+            line.appendChild(t);
+            line.appendChild(document.createTextNode(' '));
+            line.appendChild(m);
+            consoleEl.appendChild(line);
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+            
+            while (consoleEl.children.length > 50) {
+                consoleEl.removeChild(consoleEl.firstChild);
+            }
+        }
+
+        function updateGauge(elementId, value, maxVal) {
+            const circle = document.getElementById(elementId);
+            if (!circle) return;
+            const absVal = Math.abs(value);
+            const percent = Math.min(absVal / maxVal, 1.0);
+            const circumference = 238.76;
+            const offset = circumference - (percent * circumference);
+            circle.style.strokeDashoffset = offset;
+        }
+
+        // Leaflet Map Init (Dark mode tile styling + Satellite Layer)
+        let map = null;
+        let marker = null;
+        // Default coordinates: KLE Technological University, Hubballi
+        const DEFAULT_LOCATION_KLE = [15.3683, 75.1231];
+        const DEFAULT_ZOOM_KLE = 17;
+        let hasCenteredOnGps = false;
+        
+        try {
+            if (typeof L !== 'undefined') {
+                // OpenStreetMap's own tile servers block pages served from a robot's local IP
+                // (no valid Referer -> "Access blocked" 403), so they are not used here.
+                const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
+                    maxZoom: 19
+                });
+                const streetLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+                    subdomains: 'abcd',
+                    maxZoom: 20
+                });
+                // Offline fallback: a plain grid so the robot marker is still visible without internet.
+                const OfflineGrid = L.GridLayer.extend({
+                    createTile: function () {
+                        const t = document.createElement('div');
+                        t.style.outline = '1px solid rgba(35, 99, 78, 0.18)';
+                        t.style.background = '#f4f6f1';
+                        return t;
+                    }
+                });
+                const offlineLayer = new OfflineGrid();
+
+                map = L.map('map', {
+                    center: DEFAULT_LOCATION_KLE,
+                    zoom: DEFAULT_ZOOM_KLE,
+                    layers: [satelliteLayer]
+                });
+
+                // If the satellite tiles fail repeatedly (no internet), switch to the offline grid.
+                let tileErrors = 0;
+                satelliteLayer.on('tileerror', () => {
+                    tileErrors += 1;
+                    if (tileErrors === 6 && map.hasLayer(satelliteLayer)) {
+                        map.removeLayer(satelliteLayer);
+                        offlineLayer.addTo(map);
+                        addLogLine('Map tiles unreachable: showing offline grid', 'warn');
+                    }
+                });
+
+                const baseMaps = {
+                    "Satellite (Esri)": satelliteLayer,
+                    "Street map (CARTO)": streetLayer,
+                    "Offline grid": offlineLayer
+                };
+                L.control.layers(baseMaps, null, { collapsed: false }).addTo(map);
+
+                const robotIcon = L.divIcon({
+                    html: '<div class="pulse-marker-cyan"></div>',
+                    className: 'custom-robot-icon',
+                    iconSize: [14, 14]
+                });
+                marker = L.marker(DEFAULT_LOCATION_KLE, {icon: robotIcon});
+                
+            } else {
+                console.warn("Leaflet library not loaded. Map placeholder active.");
+                document.getElementById('map').innerHTML = '<div style="display:flex;justify-content:center;align-items:center;height:100%;color:var(--text-muted);font-size:0.9rem;">Map offline (Requires Internet)</div>';
+            }
+        } catch (e) {
+            console.error("Failed to initialize map:", e);
+        }
+
+        // Canvas RPLidar Radar Renderer
+        const canvas = document.getElementById('radarCanvas');
+        const ctx = canvas.getContext('2d');
+        const radarSize = 300;
+        const cx = radarSize / 2;
+        const cy = radarSize / 2;
+
+        function drawRadarGrid() {
+            ctx.fillStyle = '#faf8f2';
+            ctx.fillRect(0, 0, radarSize, radarSize);
+
+            // Ring lines
+            ctx.strokeStyle = '#e2dcd0';
+            ctx.lineWidth = 1;
+            for (let r = 50; r <= cx; r += 50) {
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+                ctx.stroke();
+                
+                // Ring Labels
+                ctx.fillStyle = '#857662';
+                ctx.font = '9px monospace';
+                ctx.fillText((r / 50).toFixed(1) + 'm', cx + r - 15, cy - 4);
+            }
+
+            // Crosshair
+            ctx.beginPath();
+            ctx.moveTo(cx, 10); ctx.lineTo(cx, radarSize - 10);
+            ctx.moveTo(10, cy); ctx.lineTo(radarSize - 10, cy);
+            ctx.stroke();
+
+            // Center Robot representation
+            ctx.fillStyle = '#2563eb';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 8);
+            ctx.lineTo(cx - 6, cy + 6);
+            ctx.lineTo(cx + 6, cy + 6);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Web socket / Event Source polling loop
+        function updateTelemetry() {
+            fetch('/api/telemetry')
+                .then(res => res.json())
+                .then(data => {
+                    // Update State Badge
+                    document.getElementById('apiStatus').innerText = 'CONNECTED';
+                    document.getElementById('apiIndicator').style.background = 'var(--accent-green)';
+                    document.getElementById('apiIndicator').style.color = 'var(--accent-green)';
+                    const badge = document.getElementById('stateBadge');
+                    badge.innerText = data.state;
+                    badge.className = 'state-badge ' + badgeClass(data.state);
+
+                    if (lastState !== null && lastState !== data.state) {
+                        addLogLine(`Safety state: ${lastState} -> ${data.state}`, getLogClass(data.state));
+                    }
+                    lastState = data.state;
+
+                    const armSwitch = document.getElementById('armSwitch');
+                    if (armSwitch) armSwitch.checked = data.armed;
+                    if (lastAvoidanceArmed !== null && lastAvoidanceArmed !== data.armed) {
+                        addLogLine(data.armed ? 'Motion ARMED' : 'Motion DISARMED', data.armed ? 'success' : 'warn');
+                    }
+                    lastAvoidanceArmed = data.armed;
+
+                    // Mode buttons + dummy panel
+                    document.getElementById('modePixhawk').classList.toggle('active', data.mode === 'pixhawk');
+                    document.getElementById('modeDummy').classList.toggle('active', data.mode === 'dummy');
+                    document.getElementById('modeManual').classList.toggle('active', data.mode === 'manual');
+                    document.getElementById('dummyPanel').classList.toggle('show', data.mode === 'dummy');
+                    document.getElementById('manualPanel').classList.toggle('show', data.mode === 'manual');
+                    currentMode = data.mode;
+                    if (lastMode !== null && lastMode !== data.mode) addLogLine(`Command source: ${data.mode.toUpperCase()}`, 'info');
+                    lastMode = data.mode;
+                    if (!dummyEdited && data.dummy) {
+                        document.getElementById('dummyProfile').value = data.dummy.profile;
+                        setSlider('dummyLin', data.dummy.lin);
+                        setSlider('dummyAng', data.dummy.ang);
+                    }
+
+                    // Pixhawk bridge status
+                    const px = data.pixhawk || {};
+                    const fmt = (v, d = 2) => (v === null || v === undefined) ? '—' : Number(v).toFixed(d);
+                    const linkEl = document.getElementById('pxLink');
+                    if (px.mode === undefined) {
+                        linkEl.innerText = 'Bridge not running';
+                    } else if (px.link_ok) {
+                        linkEl.innerText = `OK (${px.source})`;
+                    } else {
+                        linkEl.innerText = px.link_error ? `DOWN: ${px.link_error}` : `No heartbeat (${px.source})`;
+                    }
+                    linkEl.classList.toggle('pending', !px.link_ok);
+                    document.getElementById('pxLastMsg').innerText = px.last_msg || '—';
+                    document.getElementById('pxCmdAge').innerText = px.cmd_age === null || px.cmd_age === undefined ? '—' : `${fmt(px.cmd_age)} s`;
+                    document.getElementById('pxCmd').innerText = px.out_lin === null || px.out_lin === undefined ? 'none' : `${fmt(px.out_lin)} m/s, ${fmt(px.out_ang)} rad/s`;
+                    document.getElementById('pixhawkLine').innerText = data.mode === 'dummy'
+                        ? `Dummy → ${fmt(px.out_lin)} m/s, ${fmt(px.out_ang)} rad/s`
+                        : data.mode === 'manual'
+                        ? `Manual (arrow keys) → ${px.out_lin === null || px.out_lin === undefined ? 'stopped' : fmt(px.out_lin) + ' m/s, ' + fmt(px.out_ang) + ' rad/s'}`
+                        : `Pixhawk link: ${px.link_ok ? 'OK' : 'NOT CONNECTED'} · cmd age ${px.cmd_age === null || px.cmd_age === undefined ? '—' : fmt(px.cmd_age) + ' s'}`;
+
+                    // Safety filter status
+                    const sf = data.safety || {};
+                    document.getElementById('safetyLine').innerText = sf.state === undefined ? 'Safety filter not running' :
+                        `in ${fmt(sf.in_lin)}/${fmt(sf.in_ang)} → out ${fmt(sf.out_lin)}/${fmt(sf.out_ang)} · clear F ${fmt(sf.clear_front)} B ${fmt(sf.clear_rear)} L ${fmt(sf.clear_left)} R ${fmt(sf.clear_right)} m · scan age ${fmt(sf.scan_age)} s`;
+
+                    // Speeds & Gauges
+                    document.getElementById('linSpeedVal').innerText = data.lin_x.toFixed(2);
+                    updateGauge('linearGauge', data.lin_x, 0.35);
+                    
+                    document.getElementById('angSpeedVal').innerText = data.ang_z.toFixed(2);
+                    updateGauge('angularGauge', data.ang_z, 1.5);
+
+                    document.getElementById('fpsVal').innerText = data.fps.toFixed(1);
+
+                    // Objects
+                    if (data.detections && data.detections.length) {
+                        document.getElementById('detectionsList').innerText = data.detections.join(', ');
+                    } else {
+                        document.getElementById('detectionsList').innerText = "None";
+                    }
+
+                    // Map GPS Location Update
+                    const gps = data.gps;
+                    if (gps && gps.valid) {
+                        document.getElementById('gpsStatus').innerText = 'FIX';
+                        document.getElementById('gpsStatus').style.color = 'var(--accent-green)';
+                        document.getElementById('locGpsSource').innerText = `L76X · ${gps.lat.toFixed(6)}, ${gps.lng.toFixed(6)}`;
+                        if (map && marker) {
+                            if (!map.hasLayer(marker)) marker.addTo(map);
+                            const pos = [gps.lat, gps.lng];
+                            marker.setLatLng(pos);
+                            if (!hasCenteredOnGps) { map.setView(pos, 17); hasCenteredOnGps = true; }
+                            else { map.panTo(pos); }
+                        }
+                    } else {
+                        document.getElementById('gpsStatus').innerText = 'NO LOCK';
+                        document.getElementById('gpsStatus').style.color = 'var(--accent-red)';
+                        document.getElementById('locGpsSource').innerText = `L76X · ${gps ? gps.fix_status : 'no data'}`;
+                        if (map && marker && map.hasLayer(marker)) map.removeLayer(marker);
+                    }
+
+                    // Render LiDAR Scan points
+                    drawRadarGrid();
+                    const scan = data.scan;
+                    if (scan && scan.ranges) {
+                        const ranges = scan.ranges;
+                        const angleMin = scan.angle_min;
+                        const angleInc = scan.angle_increment;
+                        const rangeMin = scan.range_min;
+                        const rangeMax = scan.range_max;
+                        const displayRange = 3.0; // scale meters
+                        const maxRadius = cx - 15;
+
+                        for (let i = 0; i < ranges.length; i++) {
+                            const dist = ranges[i];
+                            if (dist < rangeMin || dist > rangeMax || dist > displayRange) continue;
+                            const angle = angleMin + i * angleInc;
+                            const px = cx + (dist / displayRange * maxRadius) * Math.sin(-angle);
+                            const py = cy - (dist / displayRange * maxRadius) * Math.cos(angle);
+
+                            // Point colors based on distance
+                            if (dist < 0.45) {
+                                ctx.fillStyle = '#ef4444';
+                            } else if (dist < 1.0) {
+                                ctx.fillStyle = '#d97706';
+                            } else {
+                                ctx.fillStyle = '#10b981';
+                            }
+                            ctx.beginPath();
+                            ctx.arc(px, py, 2, 0, 2 * Math.PI);
+                            ctx.fill();
+                        }
+                    }
+                })
+                .catch(err => {
+                    document.getElementById('apiStatus').innerText = 'OFFLINE';
+                    document.getElementById('apiIndicator').style.background = 'var(--accent-red)';
+                    document.getElementById('apiIndicator').style.color = 'var(--accent-red)';
+                    console.error("Telemetry fetch failed:", err);
+                });
+        }
+
+        // Arm switch listener
+        document.getElementById('armSwitch').addEventListener('change', () => {
+            fetch('/api/toggle_arm', {method: 'POST'})
+                .then(res => res.json())
+                .then(data => {
+                    console.log("Motion armed status:", data.status);
+                    updateTelemetry();
+                });
+        });
+
+        function postJson(url, body) {
+            return fetch(url, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(body || {})
+            }).then(res => res.json());
+        }
+
+        function setSlider(id, v) {
+            const el = document.getElementById(id);
+            el.value = v;
+            document.getElementById(id + 'Val').innerText = Number(v).toFixed(2);
+        }
+
+        document.getElementById('stopBtn').addEventListener('click', () => {
+            postJson('/api/disarm').then(() => { addLogLine('STOP pressed: disarmed', 'err'); updateTelemetry(); });
+        });
+
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                postJson('/api/set_mode', {mode: btn.dataset.mode}).then(d => {
+                    if (d.disarmed) addLogLine('Mode changed: robot disarmed for safety', 'warn');
+                    updateTelemetry();
+                });
+            });
+        });
+
+        ['dummyLin', 'dummyAng'].forEach(id => {
+            document.getElementById(id).addEventListener('input', (e) => {
+                dummyEdited = true;
+                document.getElementById(id + 'Val').innerText = Number(e.target.value).toFixed(2);
+            });
+        });
+        document.getElementById('dummyProfile').addEventListener('change', () => { dummyEdited = true; });
+
+        document.getElementById('dummySend').addEventListener('click', () => {
+            postJson('/api/dummy_cmd', {
+                profile: document.getElementById('dummyProfile').value,
+                lin: parseFloat(document.getElementById('dummyLin').value),
+                ang: parseFloat(document.getElementById('dummyAng').value)
+            }).then(d => {
+                dummyEdited = false;
+                if (d.dummy) addLogLine(`Dummy values: ${d.dummy.profile} ${d.dummy.lin.toFixed(2)} m/s ${d.dummy.ang.toFixed(2)} rad/s`, 'info');
+            });
+        });
+
+        // ── MANUAL mode: arrow keys ──
+        // Key state is sent every 100 ms while any arrow is held; releasing all keys,
+        // switching tabs or losing focus sends a stop. The robot side also stops on its own
+        // if updates stop arriving (0.4 s timeout), e.g. if the browser or Wi-Fi dies.
+        const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+        const keyEls = { ArrowUp: 'keyUp', ArrowDown: 'keyDown', ArrowLeft: 'keyLeft', ArrowRight: 'keyRight' };
+        function manualState() {
+            return { fwd: (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0),
+                     turn: (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0) };
+        }
+        function sendManual() {
+            if (currentMode !== 'manual') return;
+            postJson('/api/manual_cmd', manualState()).catch(() => {});
+        }
+        function releaseAll() {
+            Object.keys(keys).forEach(k => { keys[k] = false; document.getElementById(keyEls[k]).classList.remove('on'); });
+            sendManual();
+        }
+        document.addEventListener('keydown', (e) => {
+            if (!(e.key in keys) || currentMode !== 'manual') return;
+            if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) document.activeElement.blur();
+            e.preventDefault();
+            if (!keys[e.key]) {
+                keys[e.key] = true;
+                document.getElementById(keyEls[e.key]).classList.add('on');
+                sendManual();
+            }
+        });
+        document.addEventListener('keyup', (e) => {
+            if (!(e.key in keys)) return;
+            e.preventDefault();
+            keys[e.key] = false;
+            document.getElementById(keyEls[e.key]).classList.remove('on');
+            sendManual();
+        });
+        window.addEventListener('blur', releaseAll);
+        document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+        setInterval(() => {
+            const s = manualState();
+            if (s.fwd !== 0 || s.turn !== 0) sendManual();
+        }, 100);
+
+        // Initialize display
+        drawRadarGrid();
+        setInterval(updateTelemetry, 100); // 10Hz updates
+    </script>
+</body>
+</html>

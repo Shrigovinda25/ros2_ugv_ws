@@ -1,0 +1,61 @@
+ekf_filter_node:
+  ros__parameters:
+    # 30 Hz missed its deadline on the Pi 5 in the logs ("Failed to meet update rate")
+    frequency: 20.0
+    sensor_timeout: 0.1
+    two_d_mode: true
+    transform_time_offset: 0.0
+    transform_timeout: 0.0
+    print_diagnostics: true
+    debug: false
+
+    # This node is the SOLE publisher of odom -> base_footprint TF
+    publish_tf: true
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_footprint   # URDF root; base_link hangs off it
+    world_frame: odom
+
+    # --- Sensor 0: Wheel Encoder Odometry ---
+    # Fuse linear velocity (vx) and angular velocity (vyaw) from differential drive
+    odom0: odom
+    odom0_config: [false, false, false,   # x, y, z
+                   false, false, false,   # roll, pitch, yaw
+                   true,  false, false,   # vx, vy, vz
+                   false, false, true,    # vroll, vpitch, vyaw
+                   false, false, false]   # ax, ay, az
+    odom0_queue_size: 10
+    odom0_differential: false
+    odom0_relative: false
+
+    # --- Sensor 1: MPU6050 IMU ---
+    # Fuse gyroscope yaw rate (vyaw) only. The MPU6050 node removes gyro bias at startup.
+    # Do NOT fuse absolute orientation — MPU6050 has no magnetometer
+    imu0: imu
+    imu0_config: [false, false, false,   # x, y, z
+                  false, false, false,   # roll, pitch, yaw  (NO absolute yaw — 6-axis only)
+                  false, false, false,   # vx, vy, vz
+                  false, false, true,    # vroll, vpitch, vyaw (gyro Z)
+                  false, false, false]   # ax, ay, az (not fused: too noisy on this chassis)
+    imu0_queue_size: 10
+    imu0_differential: false
+    imu0_relative: false
+
+    # Process noise covariance — 15x15 diagonal
+    # Rows/cols: [x, y, z, roll, pitch, yaw, vx, vy, vz, vroll, vpitch, vyaw, ax, ay, az]
+    process_noise_covariance: [0.05,  0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,     0.0,     0.0,     0.0,    0.0,    0.0,
+                               0.0,   0.05,   0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,     0.0,     0.0,     0.0,    0.0,    0.0,
+                               0.0,   0.0,    0.06,   0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,     0.0,     0.0,     0.0,    0.0,    0.0,
+                               0.0,   0.0,    0.0,    0.03,   0.0,    0.0,    0.0,     0.0,     0.0,    0.0,     0.0,     0.0,     0.0,    0.0,    0.0,
+                               0.0,   0.0,    0.0,    0.0,    0.03,   0.0,    0.0,     0.0,     0.0,    0.0,     0.0,     0.0,     0.0,    0.0,    0.0,
+                               0.0,   0.0,    0.0,    0.0,    0.0,    0.06,   0.0,     0.0,     0.0,    0.0,     0.0,     0.0,     0.0,    0.0,    0.0,
+                               0.0,   0.0,    0.0,    0.0,    0.0,    0.0,    0.025,   0.0,     0.0,    0.0,     0.0,     0.0,     0.0,    0.0,    0.0,
+                               0.0,   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.025,   0.0,    0.0,     0.0,     0.0,     0.0,    0.0,    0.0,
+                               0.0,   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.04,   0.0,     0.0,     0.0,     0.0,    0.0,    0.0,
+                               0.0,   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.01,    0.0,     0.0,     0.0,    0.0,    0.0,
+                               0.0,   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,     0.01,    0.0,     0.0,    0.0,    0.0,
+                               0.0,   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,     0.0,     0.02,    0.0,    0.0,    0.0,
+                               0.0,   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,     0.0,     0.0,     0.01,   0.0,    0.0,
+                               0.0,   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,     0.0,     0.0,     0.0,    0.01,   0.0,
+                               0.0,   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,     0.0,     0.0,     0.0,    0.0,    0.015]

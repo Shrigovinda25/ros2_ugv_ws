@@ -1,0 +1,12 @@
+# Stable device names for the UGV. Install with:
+#   sudo cp 99-ugv.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+# Check the IDs with: udevadm info -a -n /dev/ttyUSB0 | grep -E 'idVendor|idProduct|serial'
+# Also add your user to the dialout group: sudo usermod -aG dialout $USER  (then log out/in)
+
+# RPLidar A1 (CP2102 USB-UART). If the Pixhawk telemetry radio also uses a CP210x,
+# add ATTRS{serial}=="<lidar serial>" to tell them apart.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", SYMLINK+="rplidar", MODE="0666"
+
+# Pixhawk over USB (ArduPilot/PX4 boards enumerate as ttyACM*)
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1209", SYMLINK+="pixhawk", MODE="0666"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="26ac", SYMLINK+="pixhawk", MODE="0666"
